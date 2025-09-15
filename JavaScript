@@ -1,0 +1,297 @@
+// JavaScript Fighting Game - RPG Battle System
+
+class Fighter {
+    constructor(name, health, attack, defense, speed) {
+        this.name = name;
+        this.maxHealth = health;
+        this.health = health;
+        this.attack = attack;
+        this.defense = defense;
+        this.speed = speed;
+        this.mana = 50;
+        this.maxMana = 50;
+    }
+
+    // Basic attack
+    basicAttack(target) {
+        const damage = Math.max(1, this.attack - target.defense + this.getRandomDamage());
+        target.takeDamage(damage);
+        return `${this.name} attacks ${target.name} for ${damage} damage!`;
+    }
+
+    // Special attack (costs mana)
+    specialAttack(target) {
+        if (this.mana < 20) {
+            return `${this.name} doesn't have enough mana for a special attack!`;
+        }
+        
+        this.mana -= 20;
+        const damage = Math.max(1, (this.attack * 1.5) - target.defense + this.getRandomDamage());
+        target.takeDamage(damage);
+        return `${this.name} uses SPECIAL ATTACK on ${target.name} for ${damage} damage!`;
+    }
+
+    // Heal ability
+    heal() {
+        if (this.mana < 15) {
+            return `${this.name} doesn't have enough mana to heal!`;
+        }
+        
+        this.mana -= 15;
+        const healAmount = Math.floor(this.maxHealth * 0.3) + Math.floor(Math.random() * 20);
+        this.health = Math.min(this.maxHealth, this.health + healAmount);
+        return `${this.name} heals for ${healAmount} HP!`;
+    }
+
+    // Block (reduces incoming damage next turn)
+    block() {
+        this.isBlocking = true;
+        return `${this.name} raises their guard!`;
+    }
+
+    // Take damage
+    takeDamage(damage) {
+        if (this.isBlocking) {
+            damage = Math.floor(damage * 0.5);
+            this.isBlocking = false;
+        }
+        this.health = Math.max(0, this.health - damage);
+    }
+
+    // Random damage variation
+    getRandomDamage() {
+        return Math.floor(Math.random() * 10) - 5; // -5 to +5 variation
+    }
+
+    // Check if fighter is alive
+    isAlive() {
+        return this.health > 0;
+    }
+
+    // Regenerate mana each turn
+    regenMana() {
+        this.mana = Math.min(this.maxMana, this.mana + 5);
+    }
+
+    // Get status display
+    getStatus() {
+        const healthBar = this.getHealthBar();
+        const manaBar = this.getManaBar();
+        return `${this.name}: ${healthBar} HP: ${this.health}/${this.maxHealth} | ${manaBar} MP: ${this.mana}/${this.maxMana}`;
+    }
+
+    getHealthBar() {
+        const percentage = this.health / this.maxHealth;
+        const barLength = 20;
+        const filledBars = Math.floor(percentage * barLength);
+        const emptyBars = barLength - filledBars;
+        return '[' + '█'.repeat(filledBars) + '░'.repeat(emptyBars) + ']';
+    }
+
+    getManaBar() {
+        const percentage = this.mana / this.maxMana;
+        const barLength = 10;
+        const filledBars = Math.floor(percentage * barLength);
+        const emptyBars = barLength - filledBars;
+        return '[' + '█'.repeat(filledBars) + '░'.repeat(emptyBars) + ']';
+    }
+}
+
+// Game class to manage battles
+class FightingGame {
+    constructor() {
+        this.player = null;
+        this.enemy = null;
+        this.turn = 1;
+    }
+
+    // Create predefined characters
+    createCharacter(type) {
+        const characters = {
+            warrior: new Fighter("Warrior", 120, 25, 8, 6),
+            mage: new Fighter("Mage", 80, 30, 4, 8),
+            rogue: new Fighter("Rogue", 100, 22, 6, 10),
+            paladin: new Fighter("Paladin", 140, 20, 12, 4)
+        };
+        return characters[type] || characters.warrior;
+    }
+
+    // Create random enemy
+    createRandomEnemy() {
+        const enemies = [
+            new Fighter("Goblin Warrior", 90, 18, 5, 7),
+            new Fighter("Orc Berserker", 130, 28, 6, 4),
+            new Fighter("Dark Wizard", 70, 35, 3, 9),
+            new Fighter("Skeleton Knight", 110, 22, 10, 5),
+            new Fighter("Dragon Whelp", 150, 30, 8, 6)
+        ];
+        return enemies[Math.floor(Math.random() * enemies.length)];
+    }
+
+    // Start a new battle
+    startBattle(playerType) {
+        this.player = this.createCharacter(playerType);
+        this.enemy = this.createRandomEnemy();
+        this.turn = 1;
+        
+        console.log("=".repeat(50));
+        console.log("⚔️  BATTLE BEGINS! ⚔️");
+        console.log("=".repeat(50));
+        console.log(`${this.player.name} vs ${this.enemy.name}`);
+        console.log("=".repeat(50));
+        
+        this.battleLoop();
+    }
+
+    // Main battle loop
+    battleLoop() {
+        while (this.player.isAlive() && this.enemy.isAlive()) {
+            console.log(`\n--- TURN ${this.turn} ---`);
+            this.displayStatus();
+            
+            // Determine turn order based on speed
+            const fighters = [this.player, this.enemy].sort((a, b) => b.speed - a.speed);
+            
+            for (let fighter of fighters) {
+                if (!this.player.isAlive() || !this.enemy.isAlive()) break;
+                
+                if (fighter === this.player) {
+                    this.playerTurn();
+                } else {
+                    this.enemyTurn();
+                }
+            }
+            
+            // Regenerate mana
+            this.player.regenMana();
+            this.enemy.regenMana();
+            
+            this.turn++;
+            
+            // Add a small delay for readability
+            if (typeof window === 'undefined') {
+                // Node.js environment
+                require('child_process').execSync('sleep 1', {stdio: 'inherit'});
+            }
+        }
+        
+        this.endBattle();
+    }
+
+    // Player's turn
+    playerTurn() {
+        console.log(`\n${this.player.name}'s turn!`);
+        console.log("Choose your action:");
+        console.log("1. Basic Attack");
+        console.log("2. Special Attack (20 mana)");
+        console.log("3. Heal (15 mana)");
+        console.log("4. Block");
+        
+        // For demo purposes, let's simulate player choice randomly
+        // In a real implementation, you'd get input from the user
+        const actions = [1, 2, 3, 4];
+        const choice = actions[Math.floor(Math.random() * actions.length)];
+        
+        console.log(`Player chooses action ${choice}`);
+        
+        let result;
+        switch (choice) {
+            case 1:
+                result = this.player.basicAttack(this.enemy);
+                break;
+            case 2:
+                result = this.player.specialAttack(this.enemy);
+                break;
+            case 3:
+                result = this.player.heal();
+                break;
+            case 4:
+                result = this.player.block();
+                break;
+            default:
+                result = this.player.basicAttack(this.enemy);
+        }
+        
+        console.log(result);
+    }
+
+    // Enemy's turn (AI)
+    enemyTurn() {
+        console.log(`\n${this.enemy.name}'s turn!`);
+        
+        // Simple AI logic
+        let action;
+        const healthPercentage = this.enemy.health / this.enemy.maxHealth;
+        
+        if (healthPercentage < 0.3 && this.enemy.mana >= 15) {
+            action = 'heal';
+        } else if (this.enemy.mana >= 20 && Math.random() > 0.6) {
+            action = 'special';
+        } else if (Math.random() > 0.8) {
+            action = 'block';
+        } else {
+            action = 'attack';
+        }
+        
+        let result;
+        switch (action) {
+            case 'attack':
+                result = this.enemy.basicAttack(this.player);
+                break;
+            case 'special':
+                result = this.enemy.specialAttack(this.player);
+                break;
+            case 'heal':
+                result = this.enemy.heal();
+                break;
+            case 'block':
+                result = this.enemy.block();
+                break;
+        }
+        
+        console.log(result);
+    }
+
+    // Display current status of both fighters
+    displayStatus() {
+        console.log(this.player.getStatus());
+        console.log(this.enemy.getStatus());
+    }
+
+    // End battle and declare winner
+    endBattle() {
+        console.log("\n" + "=".repeat(50));
+        if (this.player.isAlive()) {
+            console.log("🎉 VICTORY! You have defeated your enemy! 🎉");
+            console.log(`${this.player.name} wins with ${this.player.health} HP remaining!`);
+        } else {
+            console.log("💀 DEFEAT! You have been vanquished! 💀");
+            console.log(`${this.enemy.name} is victorious!`);
+        }
+        console.log("=".repeat(50));
+        
+        // Offer to play again
+        console.log("\nWould you like to play again? Create a new FightingGame instance!");
+    }
+}
+
+// Usage example and game initialization
+console.log("🎮 Welcome to the JavaScript Fighting Game! 🎮");
+console.log("\nAvailable character classes:");
+console.log("- warrior: High health and defense, moderate attack");
+console.log("- mage: High attack, low defense, high speed");
+console.log("- rogue: Balanced stats with high speed");
+console.log("- paladin: Very high health and defense, low speed");
+
+// Start a game
+const game = new FightingGame();
+
+// Example: Start battle with a warrior
+// You can change 'warrior' to 'mage', 'rogue', or 'paladin'
+console.log("\n🗡️ Starting battle with Warrior class...");
+game.startBattle('warrior');
+
+// To start a new game, uncomment the following lines:
+// console.log("\n🔮 Starting new battle with Mage class...");
+// const game2 = new FightingGame();
+// game2.startBattle('mage');
